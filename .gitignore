@@ -1,0 +1,6 @@
+.remember/
+echosight-backend/node_modules/
+.env
+graphify-out/
+problem-statement/
+.vscode/

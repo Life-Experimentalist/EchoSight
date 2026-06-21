@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EchoSight - Call Quality Review</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+  <body
+    class="bg-gray-50 text-gray-900 h-screen flex flex-col font-sans overflow-hidden"
+  >
+    <header
+      class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shrink-0"
+    >
+      <div class="flex items-center space-x-3">
+        <span class="text-xl font-bold tracking-tight text-gray-900"
+          >EchoSight</span
+        >
+        <span
+          class="text-xs bg-gray-100 text-gray-600 font-mono px-2 py-0.5 rounded border border-gray-200"
+          >v1.0.0</span
+        >
+      </div>
+      <div class="flex items-center space-x-3">
+        <input
+          type="text"
+          id="manualIssueInput"
+          placeholder="Describe any customer problem (e.g., 'Angry client demanding refund')..."
+          class="text-xs px-3 py-1.5 border border-gray-200 rounded font-mono w-72 focus:outline-none focus:border-indigo-400"
+        />
+        <button
+          id="simulateBtn"
+          onclick="runManualSimulation()"
+          class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          🪄 Simulate
+        </button>
+        <div class="w-px h-5 bg-gray-200"></div>
+        <input
+          type="text"
+          id="chatAgentInput"
+          placeholder="Agent name"
+          value="Alex"
+          class="text-xs px-3 py-1.5 border border-gray-200 rounded font-mono w-28 focus:outline-none focus:border-green-400"
+        />
+        <button
+          onclick="startLiveChat()"
+          class="text-xs bg-green-600 text-white px-3 py-1.5 rounded font-medium hover:bg-green-700 transition-colors"
+        >
+          💬 Live Chat
+        </button>
+        <div class="w-px h-5 bg-gray-200"></div>
+        <button
+          onclick="openJsonModal()"
+          class="text-xs bg-gray-100 text-gray-700 border border-gray-200 px-3 py-1.5 rounded font-medium hover:bg-gray-200 transition-colors"
+        >
+          📋 Import JSON
+        </button>
+        <button
+          onclick="seedSampleData()"
+          class="text-xs bg-indigo-50 text-indigo-600 border border-indigo-200 px-3 py-1.5 rounded font-medium hover:bg-indigo-100 transition-colors"
+        >
+          + Seed
+        </button>
+        <button
+          onclick="fetchCalls()"
+          class="text-xs bg-gray-900 text-white px-3 py-1.5 rounded font-medium hover:bg-gray-800 transition-colors"
+        >
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden">
+      <section
+        class="w-1/4 border-r border-gray-200 bg-white flex flex-col h-full shrink-0"
+      >
+        <div class="p-4 border-b border-gray-200 shrink-0">
+          <input
+            type="text"
+            id="searchAgent"
+            oninput="filterCalls()"
+            placeholder="Filter by agent name..."
+            class="w-full text-sm px-3 py-2 border border-gray-200 rounded focus:outline-none focus:border-gray-400 font-mono"
+          />
+        </div>
+        <div
+          id="callListContainer"
+          class="flex-1 overflow-y-auto divide-y divide-gray-100"
+        ></div>
+      </section>
+
+      <section
+        class="w-2/4 bg-gray-50 flex flex-col h-full border-r border-gray-200"
+      >
+        <div
+          class="bg-white px-6 py-4 border-b border-gray-200 shrink-0 flex items-center justify-between"
+        >
+          <h2
+            class="text-sm font-semibold uppercase tracking-wider text-gray-500 font-mono"
+          >
+            Conversation Transcript
+          </h2>
+          <span
+            id="activeCallId"
+            class="text-xs text-gray-400 font-mono"
+          ></span>
+        </div>
+        <div
+          id="transcriptContainer"
+          class="flex-1 overflow-y-auto p-6 space-y-4"
+        >
+          <div
+            class="h-full flex items-center justify-center text-gray-400 text-sm"
+          >
+            Select a call from the panel to view the transcript timeline.
+          </div>
+        </div>
+      </section>
+
+      <section class="w-1/4 bg-white flex flex-col h-full overflow-hidden">
+        <div class="px-6 pt-6 pb-0 border-b border-gray-200 overflow-y-auto max-h-[58%]">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-500 font-mono">
+              Call Summary
+            </h2>
+            <button
+              id="copyJsonBtn"
+              onclick="copyCallAsJson()"
+              class="text-[10px] font-mono text-gray-400 hover:text-gray-700 border border-gray-200 hover:border-gray-400 rounded px-2 py-1 transition-colors"
+            >Copy JSON</button>
+          </div>
+          <div id="summaryContainer" class="grid grid-cols-2 gap-3 text-sm pb-6">
+            <div
+              class="col-span-2 border border-dashed border-gray-200 rounded p-4 text-center text-gray-400 text-xs"
+            >
+              No active metrics available.
+            </div>
+          </div>
+        </div>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+          <div
+            class="px-6 py-4 border-b border-gray-100 shrink-0 bg-gray-50/50"
+          >
+            <h2
+              class="text-sm font-semibold uppercase tracking-wider text-gray-500 font-mono"
+            >
+              Flagged Moments
+            </h2>
+          </div>
+          <div
+            id="momentsContainer"
+            class="flex-1 overflow-y-auto p-6 space-y-3"
+          >
+            <div
+              class="h-full flex items-center justify-center text-gray-400 text-xs text-center border border-dashed border-gray-100 rounded p-4"
+            >
+              No flagged signals on this call.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ── JSON Import Modal ────────────────────────────────────── -->
+    <div id="jsonModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl flex flex-col">
+        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="font-semibold text-gray-900 text-sm">Import Call JSON</h2>
+            <p class="text-xs text-gray-400 font-mono mt-0.5">callId is optional — generated if missing</p>
+          </div>
+          <button onclick="closeJsonModal()" class="text-gray-400 hover:text-gray-600 text-lg leading-none">✕</button>
+        </div>
+        <div class="p-6">
+          <textarea
+            id="jsonInput"
+            class="w-full h-56 text-xs font-mono border border-gray-200 rounded-lg p-3 focus:outline-none focus:border-indigo-400 resize-none bg-gray-50"
+            placeholder='{ "agentName": "Priya", "duration": 240, "turns": [ { "speaker": "agent", "text": "Thank you for calling...", "t": 0 }, { "speaker": "customer", "text": "I need a refund...", "t": 7 } ] }'
+          ></textarea>
+          <p id="jsonError" class="hidden mt-2 text-xs text-red-500 font-mono"></p>
+        </div>
+        <div class="px-6 py-4 border-t border-gray-200 flex justify-end gap-3 shrink-0">
+          <button onclick="closeJsonModal()" class="text-xs text-gray-500 hover:text-gray-700 px-4 py-2">Cancel</button>
+          <button onclick="submitJsonImport()" id="jsonImportBtn" class="text-xs bg-gray-900 text-white px-4 py-2 rounded font-medium hover:bg-gray-800 disabled:opacity-50">
+            Import &amp; Process
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- ── /JSON Import Modal ─────────────────────────────────── -->
+
+    <!-- ── End-of-Chat Summary Modal ────────────────────────────── -->
+    <div id="chatSummaryModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6">
+      <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+        <div class="px-6 py-4 border-b border-gray-200">
+          <h2 class="font-semibold text-gray-900 text-sm">Call Ended — AI Analysis</h2>
+          <p id="chatSummaryMeta" class="text-xs text-gray-400 font-mono mt-0.5"></p>
+        </div>
+        <div id="chatSummaryContent" class="p-6 space-y-4 text-sm"></div>
+        <div class="px-6 py-4 border-t border-gray-200 flex justify-end">
+          <button onclick="closeChatSummaryModal()" class="text-xs bg-gray-900 text-white px-4 py-2 rounded font-medium hover:bg-gray-800">
+            View Full Report →
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- ── /End-of-Chat Summary Modal ────────────────────────────── -->
+
+    <!-- ── Live Chat Modal ─────────────────────────────────────── -->
+    <div id="chatModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6">
+      <div class="bg-white rounded-xl shadow-2xl flex flex-col w-full max-w-3xl" style="height:85vh">
+
+        <!-- Modal header -->
+        <div class="bg-gray-900 text-white px-5 py-3 rounded-t-xl flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3">
+            <span id="chatLiveIndicator" class="text-red-400 text-sm animate-pulse">●</span>
+            <span class="font-mono font-bold text-sm">LIVE CALL</span>
+            <span id="chatAgentLabel" class="text-gray-400 font-mono text-xs"></span>
+          </div>
+          <div class="flex items-center gap-4">
+            <span id="chatTimer" class="font-mono text-green-400 text-sm tabular-nums">00:00</span>
+            <button onclick="endChat()" class="text-xs bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded font-medium transition-colors">
+              End Call
+            </button>
+          </div>
+        </div>
+
+        <!-- Messages + sidebar -->
+        <div class="flex-1 flex overflow-hidden">
+
+          <!-- Chat message stream -->
+          <div id="chatMessages" class="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50"></div>
+
+          <!-- Live moments panel -->
+          <div class="w-56 border-l border-gray-200 bg-white flex flex-col shrink-0">
+            <div class="px-4 py-3 border-b border-gray-100 shrink-0">
+              <p class="text-[10px] font-mono font-semibold text-gray-500 uppercase tracking-wider">Live Moments</p>
+            </div>
+            <div id="chatMomentsList" class="flex-1 overflow-y-auto p-3 space-y-2">
+              <p class="text-xs text-gray-400 text-center font-mono mt-4">None yet</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input bar -->
+        <div class="border-t border-gray-200 p-4 bg-white rounded-b-xl flex gap-3 shrink-0">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="You are the customer — type your message and press Enter…"
+            class="flex-1 text-sm px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-green-400 font-mono"
+            onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendChatMessage(); }"
+            disabled
+          />
+          <button
+            id="chatSendBtn"
+            onclick="sendChatMessage()"
+            class="text-sm bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled
+          >
+            Send
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- ── /Live Chat Modal ──────────────────────────────────── -->
+
+    <script>
+      const API_BASE = "http://localhost:3001";
+      let allCalls = [];
+      let activeCallId = null;
+      let activeCallObj = null;
+
+      // Fetch initial call lists
+      async function fetchCalls() {
+        try {
+          const searchVal = document.getElementById("searchAgent").value;
+          const url = searchVal
+            ? `${API_BASE}/calls?agent=${encodeURIComponent(searchVal)}`
+            : `${API_BASE}/calls`;
+
+          const response = await fetch(url);
+          if (!response.ok) throw new Error("Failed to fetch call log");
+          allCalls = await response.json();
+          renderCallList(allCalls);
+        } catch (err) {
+          document.getElementById("callListContainer").innerHTML = `
+                    <div class="p-4 text-xs text-red-500 bg-red-50 border-b border-red-100 font-mono">
+                        Error reaching server context at ${API_BASE}. Ensure backend is running.
+                    </div>
+                `;
+        }
+      }
+
+      // Live filtration without thrashing server calls
+      function filterCalls() {
+        const query = document
+          .getElementById("searchAgent")
+          .value.toLowerCase();
+        const filtered = allCalls.filter((c) =>
+          c.agentName.toLowerCase().includes(query),
+        );
+        renderCallList(filtered);
+      }
+
+      // Render left sidebar column array cards
+      function renderCallList(calls) {
+        const container = document.getElementById("callListContainer");
+        if (calls.length === 0) {
+          container.innerHTML = `<p class="p-6 text-sm text-gray-400 font-mono text-center">No matching records</p>`;
+          return;
+        }
+
+        container.innerHTML = calls
+          .map((call) => {
+            const arcStyle = getSentimentArcStyles(call.sentimentArc);
+            const isSelected =
+              call.callId === activeCallId
+                ? "bg-indigo-50/70 border-l-4 border-indigo-600 font-medium"
+                : "hover:bg-gray-50";
+
+            return `
+                    <div onclick="selectCall('${call.callId}')" class="p-4 cursor-pointer transition-colors ${isSelected}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-mono text-sm text-gray-900">${call.agentName}</span>
+                            <span class="text-xs font-mono px-2 py-0.5 rounded ${arcStyle}">
+                                ${call.sentimentArc || "neutral"}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-500 font-mono">
+                            <span>Dur: ${call.duration != null ? call.duration + 's' : 'N/A'}</span>
+                            <span>Flags: <strong class="text-gray-900">${call.momentCount || 0}</strong></span>
+                        </div>
+                    </div>
+                `;
+          })
+          .join("");
+      }
+
+      // Fetch detailed data for single selected entry
+      async function selectCall(id) {
+        activeCallId = id;
+        document.getElementById("activeCallId").innerText = `ID: ${id}`;
+        renderCallList(allCalls); // refresh selections visual states
+
+        try {
+          const resDetails = await fetch(`${API_BASE}/calls/${id}`);
+          if (!resDetails.ok)
+            throw new Error("Could not pull call object record");
+          const callObj = await resDetails.json();
+
+          activeCallObj = callObj;
+          renderTranscript(callObj.turns);
+          renderSummary(callObj.summary);
+
+          // Pull specialized moment array endpoint for sidebar matching requirement
+          const resMoments = await fetch(`${API_BASE}/calls/${id}/moments`);
+          const momentsList = resMoments.ok ? await resMoments.json() : [];
+          renderMomentsSidebar(momentsList);
+        } catch (err) {
+          document.getElementById("transcriptContainer").innerHTML = `
+                    <div class="p-4 text-sm text-red-500 border border-red-200 bg-red-50 rounded">
+                        Failed to load record configuration details.
+                    </div>
+                `;
+        }
+      }
+
+      // Format transcript with highlights using clean inline conditional evaluations
+      function renderTranscript(turns) {
+        const container = document.getElementById("transcriptContainer");
+        if (!turns || turns.length === 0) {
+          container.innerHTML = `<p class="text-sm text-gray-400 text-center py-8">Transcript content missing</p>`;
+          return;
+        }
+
+        container.innerHTML = turns
+          .map((turn, idx) => {
+            const isAgent = turn.speaker === "agent";
+            const sideClass = isAgent
+              ? "border-l-2 border-gray-300 pl-4 bg-white"
+              : "border-l-2 border-amber-300 pl-4 bg-amber-50/20";
+            const speakerLabel = isAgent ? "Agent" : "Customer";
+
+            // Determine highlight modifications if array of items present
+            let highlightClass = "border-gray-200";
+            if (turn.moments && turn.moments.length > 0) {
+              const primaryType = turn.moments[0].type;
+              if (primaryType === "escalation_signal")
+                highlightClass = "bg-red-50 border-red-400 border-2";
+              else if (primaryType === "empathy_statement")
+                highlightClass = "bg-green-50 border-green-400 border-2";
+              else if (primaryType === "dead_air")
+                highlightClass = "bg-blue-50 border-blue-400 border-2";
+              else if (primaryType === "long_monologue")
+                highlightClass = "bg-purple-50 border-purple-400 border-2";
+            }
+
+            return `
+                    <div class="p-4 rounded border text-sm transition-all ${sideClass} ${highlightClass}">
+                        <div class="flex items-center justify-between text-xs text-gray-400 font-mono mb-1.5">
+                            <span class="font-bold uppercase tracking-wider ${isAgent ? "text-gray-600" : "text-amber-700"}">${speakerLabel}</span>
+                            <span>${turn.t}s (Turn #${idx})</span>
+                        </div>
+                        <p class="text-gray-800 leading-relaxed">${turn.text}</p>
+                        ${renderTurnBadges(turn.moments)}
+                    </div>
+                `;
+          })
+          .join("");
+      }
+
+      function renderTurnBadges(moments) {
+        if (!moments || moments.length === 0) return "";
+        return `
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                    ${moments
+                      .map(
+                        (m) => `
+                        <span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded border ${getBadgeColors(m.type)}">
+                            ⚠️ ${m.type}
+                        </span>
+                    `,
+                      )
+                      .join("")}
+                </div>
+            `;
+      }
+
+      function renderSummary(summary) {
+        const container = document.getElementById("summaryContainer");
+        if (!summary) {
+          container.innerHTML = `<div class="col-span-2 text-xs text-gray-400 text-center">Summary missing</div>`;
+          return;
+        }
+
+        const tr = summary.talkRatio || { agent: 0, customer: 0 };
+        const arcColor = summary.sentimentArc === "improved"
+          ? "text-green-600" : summary.sentimentArc === "declined"
+          ? "text-red-600" : "text-gray-600";
+        const arcDesc = summary.sentimentArc === "improved"
+          ? "customer calmed down" : summary.sentimentArc === "declined"
+          ? "situation worsened" : "stable throughout";
+        const scoreColor = (summary.callQualityScore ?? 100) >= 75
+          ? "text-green-600" : (summary.callQualityScore ?? 100) >= 50
+          ? "text-amber-600" : "text-red-600";
+        const mb = summary.momentBreakdown || {};
+        const unaddressed = Math.max(0, (summary.escalationCount || 0) - (summary.empathyCount || 0));
+
+        // Derive turn-level stats from activeCallObj if available
+        const turns = activeCallObj?.turns || [];
+        const agentTurnCount = turns.filter((t) => t.speaker === "agent").length;
+        const customerTurnCount = turns.filter((t) => t.speaker === "customer").length;
+        const responseGaps = [];
+        for (let i = 1; i < turns.length; i++) {
+          if (turns[i].speaker === "agent" && turns[i - 1].speaker === "customer") {
+            responseGaps.push(turns[i].t - turns[i - 1].t);
+          }
+        }
+        const avgResponse = responseGaps.length > 0
+          ? Math.round(responseGaps.reduce((a, b) => a + b, 0) / responseGaps.length)
+          : null;
+        const longestWords = turns.length > 0
+          ? Math.max(...turns.map((t) => t.text.trim().split(/\s+/).length))
+          : 0;
+        const duration = activeCallObj?.duration;
+
+        container.innerHTML = `
+          <div class="col-span-2 border border-gray-200 p-3 rounded bg-gray-50/50 flex items-center justify-between">
+            <div>
+              <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Quality Score</p>
+              <p class="text-xl font-mono font-bold mt-0.5 ${scoreColor}">${summary.callQualityScore ?? "—"}<span class="text-xs text-gray-400">/100</span></p>
+            </div>
+            <div class="text-right">
+              <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Sentiment Arc</p>
+              <p class="text-sm font-mono font-bold mt-0.5 uppercase ${arcColor}">${summary.sentimentArc || "neutral"}</p>
+              <p class="text-[10px] text-gray-400 font-mono mt-0.5">${arcDesc}</p>
+            </div>
+          </div>
+
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Duration</p>
+            <p class="text-sm font-mono font-bold mt-0.5">${duration != null ? duration + "s" : "N/A"}</p>
+          </div>
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Turns</p>
+            <p class="text-sm font-mono font-bold mt-0.5">A ${agentTurnCount} · C ${customerTurnCount}</p>
+          </div>
+
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Talk Ratio</p>
+            <p class="text-sm font-mono font-bold mt-0.5">A ${tr.agent}% · C ${tr.customer}%</p>
+          </div>
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Empathy Score</p>
+            <p class="text-sm font-mono font-bold mt-0.5 text-green-600">${typeof summary.empathyScore === "number" ? summary.empathyScore.toFixed(2) : "1.00"}</p>
+          </div>
+
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Escalations</p>
+            <p class="text-sm font-mono font-bold mt-0.5 text-red-600">${summary.escalationCount || 0}</p>
+          </div>
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Unaddressed</p>
+            <p class="text-sm font-mono font-bold mt-0.5 ${unaddressed > 0 ? "text-red-600" : "text-green-600"}">${unaddressed} escalation${unaddressed !== 1 ? "s" : ""}</p>
+          </div>
+
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Dead Air</p>
+            <p class="text-sm font-mono font-bold mt-0.5 text-blue-600">${summary.deadAirCount ?? 0}</p>
+          </div>
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Avg Response</p>
+            <p class="text-sm font-mono font-bold mt-0.5">${avgResponse != null ? avgResponse + "s" : "N/A"}</p>
+          </div>
+
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Empathy Rate</p>
+            <p class="text-sm font-mono font-bold mt-0.5">${summary.agentEmpathyRate ?? 0}%</p>
+          </div>
+          <div class="border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Longest Turn</p>
+            <p class="text-sm font-mono font-bold mt-0.5">${longestWords > 0 ? longestWords + " words" : "N/A"}</p>
+          </div>
+
+          <div class="col-span-2 border border-gray-200 p-3 rounded bg-gray-50/50">
+            <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider mb-2">Moment Breakdown</p>
+            <div class="flex flex-wrap gap-2">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-red-50 text-red-700 border-red-200">🔴 ${mb.escalation_signal ?? 0} escalation</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-green-50 text-green-700 border-green-200">🟢 ${mb.empathy_statement ?? 0} empathy</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-blue-50 text-blue-700 border-blue-200">🔵 ${mb.dead_air ?? 0} dead air</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border bg-purple-50 text-purple-700 border-purple-200">🟣 ${mb.long_monologue ?? 0} monologue</span>
+            </div>
+          </div>`;
+      }
+
+      // Render right-hand moments chronological tracking ledger
+      function renderMomentsSidebar(moments) {
+        const container = document.getElementById("momentsContainer");
+        if (!moments || moments.length === 0) {
+          container.innerHTML = `
+                    <div class="text-xs text-gray-400 text-center border border-dashed border-gray-100 rounded p-4">
+                        No flagged signals on this call.
+                    </div>
+                `;
+          return;
+        }
+
+        container.innerHTML = moments
+          .map(
+            (m) => `
+                <div class="border border-gray-200 p-3 rounded space-y-1.5 bg-white shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${getBadgeColors(m.type)}">${m.type}</span>
+                        <span class="text-xs font-mono text-gray-400">${m.t}s</span>
+                    </div>
+                    <p class="text-xs italic text-gray-600 font-serif">"${m.matchedText || "N/A"}"</p>
+                </div>
+            `,
+          )
+          .join("");
+      }
+
+      // Visual helper utility mappings
+      function getSentimentArcStyles(arc) {
+        if (arc === "improved")
+          return "bg-green-50 text-green-700 border border-green-200";
+        if (arc === "declined")
+          return "bg-red-50 text-red-700 border border-red-200";
+        return "bg-gray-50 text-gray-600 border border-gray-200";
+      }
+
+      function getBadgeColors(type) {
+        if (type === "escalation_signal")
+          return "bg-red-50 text-red-700 border-red-200";
+        if (type === "empathy_statement")
+          return "bg-green-50 text-green-700 border-green-200";
+        if (type === "dead_air")
+          return "bg-blue-50 text-blue-700 border-blue-200";
+        return "bg-purple-50 text-purple-700 border-purple-200";
+      }
+
+      function runManualSimulation() {
+        const input = document.getElementById("manualIssueInput");
+        const btn = document.getElementById("simulateBtn");
+        const issue = input.value.trim();
+        if (!issue) { input.focus(); return; }
+
+        btn.disabled = true;
+        btn.textContent = "🔴 Live…";
+
+        const transcript = document.getElementById("transcriptContainer");
+        const activeCallIdEl = document.getElementById("activeCallId");
+
+        // Prime the pane
+        transcript.innerHTML = `
+          <div id="liveStatus" class="flex items-center gap-2 text-xs font-mono text-indigo-500 bg-indigo-50 border border-indigo-100 rounded px-4 py-2 mb-4">
+            <span class="animate-pulse text-lg leading-none">●</span>
+            <span id="liveStatusText">Connecting to AI…</span>
+          </div>`;
+        activeCallIdEl.innerHTML = `<span class="animate-pulse text-red-500 font-mono text-xs">🔴 LIVE</span>`;
+        document.getElementById("summaryContainer").innerHTML =
+          `<div class="col-span-2 text-xs text-gray-400 text-center font-mono">Waiting for call…</div>`;
+        document.getElementById("momentsContainer").innerHTML =
+          `<div class="text-xs text-gray-400 text-center font-mono">Listening…</div>`;
+
+        const liveMoments = [];
+        let completed = false;
+
+        const url = `${API_BASE}/calls/simulate/stream?issue=${encodeURIComponent(issue)}`;
+        const es = new EventSource(url);
+
+        es.addEventListener("status", (e) => {
+          const { message } = JSON.parse(e.data);
+          const el = document.getElementById("liveStatusText");
+          if (el) el.textContent = message;
+        });
+
+        es.addEventListener("start", (e) => {
+          const { agentName } = JSON.parse(e.data);
+          activeCallIdEl.innerHTML =
+            `<span class="animate-pulse text-red-500 font-mono text-xs mr-1">🔴</span>` +
+            `<span class="font-mono text-xs text-gray-600">${agentName}</span>`;
+          document.getElementById("liveStatus")?.remove();
+          appendTypingDot(transcript);
+        });
+
+        es.addEventListener("turn", (e) => {
+          const turn = JSON.parse(e.data);
+          removeTypingDot();
+          appendTurnEl(transcript, turn);
+          transcript.scrollTop = transcript.scrollHeight;
+          if (turn.moments?.length) {
+            liveMoments.push(...turn.moments);
+            renderMomentsSidebar(liveMoments);
+          }
+          appendTypingDot(transcript);
+          transcript.scrollTop = transcript.scrollHeight;
+        });
+
+        es.addEventListener("complete", async (e) => {
+          completed = true;
+          const { callId, summary } = JSON.parse(e.data);
+          es.close();
+          removeTypingDot();
+          activeCallIdEl.innerHTML = `<span class="font-mono text-xs text-gray-400">ID: ${callId}</span>`;
+          renderSummary(summary);
+          activeCallId = callId;
+          await fetchCalls();
+          renderCallList(allCalls);
+          btn.disabled = false;
+          btn.textContent = "🪄 Run Simulation";
+          input.value = "";
+        });
+
+        es.addEventListener("error", (e) => {
+          let msg = "Simulation failed.";
+          try { msg = JSON.parse(e.data).message; } catch {}
+          removeTypingDot();
+          transcript.innerHTML +=
+            `<div class="mt-4 p-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded font-mono">${msg}</div>`;
+          es.close();
+          btn.disabled = false;
+          btn.textContent = "🪄 Run Simulation";
+        });
+
+        es.onerror = () => {
+          if (completed || es.readyState === EventSource.CLOSED) return;
+          removeTypingDot();
+          transcript.innerHTML +=
+            `<div class="mt-4 p-3 text-xs text-red-400 bg-gray-50 border border-gray-200 rounded font-mono">Connection lost.</div>`;
+          es.close();
+          btn.disabled = false;
+          btn.textContent = "🪄 Run Simulation";
+        };
+      }
+
+      function appendTypingDot(container) {
+        const dot = document.createElement("div");
+        dot.id = "typingDot";
+        dot.className = "flex items-center gap-1 px-4 py-2 text-gray-300 font-mono text-xs animate-pulse";
+        dot.innerHTML = `<span>●</span><span>●</span><span>●</span>`;
+        container.appendChild(dot);
+      }
+
+      function removeTypingDot() {
+        document.getElementById("typingDot")?.remove();
+      }
+
+      function appendTurnEl(container, turn) {
+        const isAgent = turn.speaker === "agent";
+        const sideClass = isAgent
+          ? "border-l-2 border-gray-300 pl-4 bg-white"
+          : "border-l-2 border-amber-300 pl-4 bg-amber-50/20";
+
+        let highlightClass = "border-gray-200";
+        if (turn.moments?.length) {
+          const t = turn.moments[0].type;
+          if (t === "escalation_signal") highlightClass = "bg-red-50 border-red-400 border-2";
+          else if (t === "empathy_statement") highlightClass = "bg-green-50 border-green-400 border-2";
+          else if (t === "dead_air") highlightClass = "bg-blue-50 border-blue-400 border-2";
+          else if (t === "long_monologue") highlightClass = "bg-purple-50 border-purple-400 border-2";
+        }
+
+        const badges = turn.moments?.length
+          ? `<div class="mt-2 flex flex-wrap gap-1.5">${turn.moments.map((m) =>
+              `<span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded border ${getBadgeColors(m.type)}">⚠️ ${m.type}</span>`
+            ).join("")}</div>`
+          : "";
+
+        const el = document.createElement("div");
+        el.className = `p-4 rounded border text-sm ${sideClass} ${highlightClass}`;
+        el.style.cssText = "opacity:0;transform:translateY(6px);transition:opacity 0.25s ease,transform 0.25s ease";
+        el.innerHTML = `
+          <div class="flex items-center justify-between text-xs text-gray-400 font-mono mb-1.5">
+            <span class="font-bold uppercase tracking-wider ${isAgent ? "text-gray-600" : "text-amber-700"}">${isAgent ? "Agent" : "Customer"}</span>
+            <span>${turn.t}s · Turn #${turn.index}</span>
+          </div>
+          <p class="text-gray-800 leading-relaxed">${turn.text}</p>${badges}`;
+        container.appendChild(el);
+        requestAnimationFrame(() => {
+          el.style.opacity = "1";
+          el.style.transform = "translateY(0)";
+        });
+      }
+
+      // Seeder implementation to drop initial mockup files cleanly into the live system memory store
+      async function seedSampleData() {
+        const mockPayload = {
+          callId: "test-" + Math.floor(Math.random() * 9000 + 1000),
+          agentName: "Priya",
+          duration: 280,
+          turns: [
+            {
+              speaker: "agent",
+              text: "Thank you for reaching technical care support. This is Priya, how can I help you?",
+              t: 0,
+            },
+            {
+              speaker: "customer",
+              text: "I need a complete refund right now, this behavior is absolutely ridiculous and unacceptable!",
+              t: 10,
+            },
+            {
+              speaker: "agent",
+              text: "I understand your frustration completely and I apologise for the trouble caused. Let me look at your record file.",
+              t: 20,
+            },
+            {
+              speaker: "agent",
+              text: "Are you still there? I'm processing the system configuration check.",
+              t: 45,
+            },
+            {
+              speaker: "customer",
+              text: "Yes I am here, but if this is not resolved immediately I am going to call a lawsuit or request a manager.",
+              t: 48,
+            },
+            {
+              speaker: "agent",
+              text: "I can see why you'd feel that way. I am processing a reverse credit line back onto your credit card file statement immediately to resolve this configuration issue completely.",
+              t: 60,
+            },
+            {
+              speaker: "customer",
+              text: "Okay that sounds acceptable. Thank you.",
+              t: 75,
+            },
+          ],
+        };
+
+        try {
+          const response = await fetch(`${API_BASE}/calls`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(mockPayload),
+          });
+
+          if (response.ok) {
+            await fetchCalls();
+          } else {
+            alert("Error seeding context to backend api");
+          }
+        } catch (err) {
+          alert(
+            "Backend endpoint unavailable to write transaction seed mapping profiles.",
+          );
+        }
+      }
+
+      // ── Copy as JSON ────────────────────────────────────────────────────────
+      function copyCallAsJson() {
+        if (!activeCallObj) return;
+        const exportObj = {
+          callId: activeCallObj.callId,
+          agentName: activeCallObj.agentName,
+          duration: activeCallObj.duration,
+          turns: (activeCallObj.turns || []).map(({ speaker, text, t }) => ({ speaker, text, t })),
+          summary: activeCallObj.summary,
+        };
+        navigator.clipboard.writeText(JSON.stringify(exportObj, null, 2)).then(() => {
+          const btn = document.getElementById("copyJsonBtn");
+          if (!btn) return;
+          const orig = btn.textContent;
+          btn.textContent = "Copied!";
+          btn.classList.add("text-green-600", "border-green-400");
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove("text-green-600", "border-green-400");
+          }, 1500);
+        });
+      }
+      // ── /Copy as JSON ────────────────────────────────────────────────────────
+
+      // ── JSON Import ─────────────────────────────────────────────────────────
+      function openJsonModal() {
+        document.getElementById("jsonInput").value = "";
+        document.getElementById("jsonError").classList.add("hidden");
+        document.getElementById("jsonModal").classList.remove("hidden");
+        setTimeout(() => document.getElementById("jsonInput").focus(), 50);
+      }
+
+      function closeJsonModal() {
+        document.getElementById("jsonModal").classList.add("hidden");
+      }
+
+      async function submitJsonImport() {
+        const btn = document.getElementById("jsonImportBtn");
+        const errEl = document.getElementById("jsonError");
+        const raw = document.getElementById("jsonInput").value.trim();
+
+        errEl.classList.add("hidden");
+
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) {
+          errEl.textContent = `Invalid JSON: ${e.message}`;
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        if (!parsed.agentName || !Array.isArray(parsed.turns)) {
+          errEl.textContent = "JSON must include agentName and a turns array.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        // Generate callId if missing
+        if (!parsed.callId) {
+          parsed.callId = "import-" + Date.now();
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Importing…";
+
+        try {
+          const r = await fetch(`${API_BASE}/calls`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(parsed),
+          });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error || r.statusText);
+          closeJsonModal();
+          await fetchCalls();
+          await selectCall(data.callId);
+        } catch (err) {
+          errEl.textContent = `Import failed: ${err.message}`;
+          errEl.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Import & Process";
+        }
+      }
+      // ── /JSON Import ─────────────────────────────────────────────────────────
+
+      // ── Live Chat ───────────────────────────────────────────────────────────
+      let chatSessionId = null;
+      let chatTimerInterval = null;
+      let chatStartWall = null;
+      let chatAllMoments = [];
+
+      async function startLiveChat() {
+        const agentName = (document.getElementById("chatAgentInput").value.trim()) || "Alex";
+
+        // Reset modal state
+        document.getElementById("chatMessages").innerHTML = "";
+        document.getElementById("chatMomentsList").innerHTML =
+          `<p class="text-xs text-gray-400 text-center font-mono mt-4">None yet</p>`;
+        document.getElementById("chatAgentLabel").textContent = agentName;
+        document.getElementById("chatTimer").textContent = "00:00";
+        document.getElementById("chatInput").disabled = true;
+        document.getElementById("chatSendBtn").disabled = true;
+        chatAllMoments = [];
+
+        document.getElementById("chatModal").classList.remove("hidden");
+        appendChatSystem("Connecting to agent…");
+
+        try {
+          const r = await fetch(`${API_BASE}/chat/start`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ agentName }),
+          });
+          if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
+          const data = await r.json();
+
+          chatSessionId = data.sessionId;
+          chatStartWall = Date.now();
+
+          document.getElementById("chatMessages").innerHTML = "";
+          appendChatBubble("agent", data.agentMessage, data.t, data.moments || []);
+
+          // Start live timer
+          chatTimerInterval = setInterval(() => {
+            const s = Math.floor((Date.now() - chatStartWall) / 1000);
+            const mm = String(Math.floor(s / 60)).padStart(2, "0");
+            const ss = String(s % 60).padStart(2, "0");
+            document.getElementById("chatTimer").textContent = `${mm}:${ss}`;
+          }, 500);
+
+          document.getElementById("chatInput").disabled = false;
+          document.getElementById("chatSendBtn").disabled = false;
+          document.getElementById("chatInput").focus();
+        } catch (err) {
+          document.getElementById("chatMessages").innerHTML = "";
+          appendChatSystem(`Failed to connect: ${err.message}`);
+        }
+      }
+
+      async function sendChatMessage() {
+        const input = document.getElementById("chatInput");
+        const btn = document.getElementById("chatSendBtn");
+        const text = input.value.trim();
+        if (!text || !chatSessionId) return;
+
+        input.value = "";
+        input.disabled = true;
+        btn.disabled = true;
+
+        // Show customer bubble immediately (optimistic, no moments yet)
+        const customerT = Math.round((Date.now() - chatStartWall) / 1000);
+        const customerBubble = appendChatBubble("customer", text, customerT, []);
+
+        // Show typing indicator
+        const typingEl = appendTypingIndicator();
+
+        try {
+          const r = await fetch(`${API_BASE}/chat/${chatSessionId}/message`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
+          const data = await r.json();
+
+          typingEl.remove();
+
+          if (data.customerMoments?.length) patchBubbleMoments(customerBubble, data.customerMoments);
+
+          appendChatBubble("agent", data.agentMessage, data.agentT, data.agentMoments || []);
+
+          // If agent said "let me check..." — show follow-up after a short delay
+          if (data.followUp) {
+            const followTyping = appendTypingIndicator();
+            await new Promise((r) => setTimeout(r, 2800));
+            followTyping.remove();
+            appendChatBubble("agent", data.followUp.message, data.followUp.t, data.followUp.moments || []);
+          }
+
+          chatAllMoments = data.allMoments || [];
+          renderChatMoments(chatAllMoments);
+
+        } catch (err) {
+          typingEl.remove();
+          appendChatSystem(`Error: ${err.message}`);
+        } finally {
+          input.disabled = false;
+          btn.disabled = false;
+          input.focus();
+        }
+      }
+
+      async function endChat() {
+        clearInterval(chatTimerInterval);
+
+        if (!chatSessionId) {
+          document.getElementById("chatModal").classList.add("hidden");
+          return;
+        }
+
+        const endingId = chatSessionId;
+        chatSessionId = null;
+        document.getElementById("chatModal").classList.add("hidden");
+
+        try {
+          const r = await fetch(`${API_BASE}/chat/${endingId}/end`, { method: "POST" });
+          const data = await r.json();
+
+          await fetchCalls();
+
+          if (data.aiSummary) {
+            showChatSummaryModal(data);
+          } else {
+            await selectCall(data.callId);
+          }
+        } catch (err) {
+          alert(`Could not save call: ${err.message}`);
+        }
+      }
+
+      function showChatSummaryModal(data) {
+        const { callId, duration, aiSummary: s, summary } = data;
+        document.getElementById("chatSummaryMeta").textContent =
+          `Call ID: ${callId} · Duration: ${duration}s · Quality: ${summary?.callQualityScore ?? "—"}/100`;
+
+        const satisfiedColor = s.customerSatisfied === "yes"
+          ? "text-green-600" : s.customerSatisfied === "no" ? "text-red-600" : "text-amber-600";
+        const perfColor = s.agentPerformance === "excellent" || s.agentPerformance === "good"
+          ? "text-green-600" : s.agentPerformance === "poor" ? "text-red-600" : "text-amber-600";
+
+        document.getElementById("chatSummaryContent").innerHTML = `
+          <div class="space-y-3">
+            <p class="text-gray-700 leading-relaxed text-sm">${s.conclusion}</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="border border-gray-200 rounded p-3 bg-gray-50">
+                <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Resolved</p>
+                <p class="text-sm font-bold mt-0.5 ${s.resolved ? "text-green-600" : "text-red-600"}">${s.resolved ? "✓ Yes" : "✗ No"}</p>
+              </div>
+              <div class="border border-gray-200 rounded p-3 bg-gray-50">
+                <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Customer Satisfied</p>
+                <p class="text-sm font-bold mt-0.5 capitalize ${satisfiedColor}">${s.customerSatisfied}</p>
+              </div>
+              <div class="border border-gray-200 rounded p-3 bg-gray-50">
+                <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Agent Performance</p>
+                <p class="text-sm font-bold mt-0.5 capitalize ${perfColor}">${s.agentPerformance}</p>
+              </div>
+              <div class="border border-gray-200 rounded p-3 bg-gray-50">
+                <p class="text-[10px] text-gray-400 font-mono uppercase tracking-wider">Empathy Score</p>
+                <p class="text-sm font-bold mt-0.5 text-green-600">${typeof summary?.empathyScore === "number" ? summary.empathyScore.toFixed(2) : "—"}</p>
+              </div>
+            </div>
+            ${s.coachingNote ? `
+            <div class="border border-amber-200 rounded p-3 bg-amber-50">
+              <p class="text-[10px] text-amber-600 font-mono uppercase tracking-wider mb-1">Coaching Note</p>
+              <p class="text-xs text-amber-800 leading-relaxed">${s.coachingNote}</p>
+            </div>` : ""}
+          </div>`;
+
+        document.getElementById("chatSummaryModal").classList.remove("hidden");
+        // Store callId for when user clicks "View Full Report"
+        document.getElementById("chatSummaryModal").dataset.callId = callId;
+      }
+
+      async function closeChatSummaryModal() {
+        const callId = document.getElementById("chatSummaryModal").dataset.callId;
+        document.getElementById("chatSummaryModal").classList.add("hidden");
+        if (callId) await selectCall(callId);
+      }
+
+      // ── Chat render helpers ─────────────────────────────────────────────────
+
+      function appendChatBubble(speaker, text, t, moments) {
+        const container = document.getElementById("chatMessages");
+        const isAgent = speaker === "agent";
+
+        let ringClass = "";
+        if (moments?.length) {
+          const type = moments[0].type;
+          if (type === "escalation_signal") ringClass = "ring-2 ring-red-400";
+          else if (type === "empathy_statement") ringClass = "ring-2 ring-green-400";
+          else if (type === "dead_air") ringClass = "ring-2 ring-blue-400";
+          else if (type === "long_monologue") ringClass = "ring-2 ring-purple-400";
+        }
+
+        const badges = moments?.length
+          ? `<div class="mt-2 flex flex-wrap gap-1">${moments.map((m) =>
+              `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${getBadgeColors(m.type)}">⚠️ ${m.type}</span>`
+            ).join("")}</div>`
+          : "";
+
+        const wrapper = document.createElement("div");
+        wrapper.className = `flex flex-col ${isAgent ? "items-start" : "items-end"}`;
+        wrapper.dataset.speaker = speaker;
+
+        const bubbleColor = isAgent ? "bg-white border-gray-200" : "bg-amber-50 border-amber-200";
+        const labelColor = isAgent ? "text-gray-500" : "text-amber-700";
+        const label = isAgent ? "Agent" : "You";
+
+        wrapper.innerHTML = `
+          <p class="text-[10px] font-mono ${labelColor} mb-1 uppercase tracking-wider">${label} · ${t}s</p>
+          <div class="max-w-sm p-3 rounded-xl text-sm text-gray-800 leading-relaxed border ${bubbleColor} ${ringClass}"
+               style="opacity:0;transform:translateY(5px);transition:all 0.2s ease">
+            ${text}${badges}
+          </div>`;
+
+        container.appendChild(wrapper);
+        requestAnimationFrame(() => {
+          const bubble = wrapper.querySelector("div");
+          bubble.style.opacity = "1";
+          bubble.style.transform = "translateY(0)";
+        });
+        container.scrollTop = container.scrollHeight;
+        return wrapper;
+      }
+
+      function patchBubbleMoments(wrapperEl, moments) {
+        const bubble = wrapperEl.querySelector("div");
+        if (!bubble) return;
+
+        const type = moments[0].type;
+        if (type === "escalation_signal") bubble.classList.add("ring-2", "ring-red-400");
+        else if (type === "empathy_statement") bubble.classList.add("ring-2", "ring-green-400");
+        else if (type === "dead_air") bubble.classList.add("ring-2", "ring-blue-400");
+        else if (type === "long_monologue") bubble.classList.add("ring-2", "ring-purple-400");
+
+        const badgesDiv = document.createElement("div");
+        badgesDiv.className = "mt-2 flex flex-wrap gap-1";
+        badgesDiv.innerHTML = moments.map((m) =>
+          `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${getBadgeColors(m.type)}">⚠️ ${m.type}</span>`
+        ).join("");
+        bubble.appendChild(badgesDiv);
+      }
+
+      function appendTypingIndicator() {
+        const container = document.getElementById("chatMessages");
+        const el = document.createElement("div");
+        el.className = "flex flex-col items-start";
+        el.innerHTML = `
+          <p class="text-[10px] font-mono text-gray-500 mb-1 uppercase tracking-wider">Agent</p>
+          <div class="p-3 rounded-xl bg-white border border-gray-200 flex gap-1.5 items-center">
+            <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay:0ms"></span>
+            <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay:150ms"></span>
+            <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay:300ms"></span>
+          </div>`;
+        container.appendChild(el);
+        container.scrollTop = container.scrollHeight;
+        return el;
+      }
+
+      function appendChatSystem(msg) {
+        const container = document.getElementById("chatMessages");
+        const el = document.createElement("p");
+        el.className = "text-center text-xs text-gray-400 font-mono py-2";
+        el.textContent = msg;
+        container.appendChild(el);
+        container.scrollTop = container.scrollHeight;
+      }
+
+      function renderChatMoments(moments) {
+        const container = document.getElementById("chatMomentsList");
+        if (!moments?.length) {
+          container.innerHTML = `<p class="text-xs text-gray-400 text-center font-mono mt-4">None yet</p>`;
+          return;
+        }
+        container.innerHTML = moments.map((m) => `
+          <div class="border border-gray-100 rounded p-2 space-y-1 bg-white">
+            <span class="inline-block text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${getBadgeColors(m.type)}">${m.type}</span>
+            <p class="text-[10px] font-mono text-gray-400">${m.t}s</p>
+            <p class="text-[10px] italic text-gray-500">"${m.matchedText}"</p>
+          </div>`).join("");
+      }
+      // ── /Live Chat ──────────────────────────────────────────────────────────
+
+      // Run instantiation on initial browser loading cycles
+      fetchCalls();
+    </script>
+  </body>
+</html>

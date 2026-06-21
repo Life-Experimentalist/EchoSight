@@ -1,0 +1,27 @@
+{
+  "name": "echosight-backend",
+  "version": "1.0.0",
+  "description": "Backend service for EchoSight, a customer experience analytics platform.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "CX",
+    "AI",
+    "Chatbot",
+    "Customer Experience",
+    "Generative AI"
+  ],
+  "author": "Krishna GSVV",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@google/genai": "^2.9.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}
