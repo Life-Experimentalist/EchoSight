@@ -1,0 +1,30 @@
+{
+	"$schema": "https://vkrishna04.me/schemas/project-manifest.schema.json",
+	"manifestVersion": 2,
+	"tagline": "Call QA reports from raw transcripts, with every flag auditable.",
+	"summary": "A contact-center call quality review tool that turns a raw transcript into an annotated coaching report in a single API call. Deterministic, rule-based moment detection keeps every flag auditable, Gemini powers transcript simulation and a live interactive agent chat, and the in-memory store sits behind a small adapter so it can swap to any database without touching business logic. Built for a hackathon and complete as delivered.",
+	"status": "complete",
+	"icon": "SiExpress",
+	"readme": true,
+	"technologies": [
+		"Node.js",
+		"Express",
+		"Gemini API",
+		"Server-Sent Events"
+	],
+	"tags": [
+		"hackathon",
+		"call-center",
+		"quality-assurance",
+		"gemini",
+		"rest-api"
+	],
+	"highlights": [
+		"Pairs deterministic rule-based moment detection with AI simulation, so every flag in a report traces back to a rule.",
+		"Streams simulated transcripts over SSE and hosts a live agent chat behind the same REST API.",
+		"Transcript ingestion and review work without a Gemini key; only simulation and chat need one."
+	],
+	"links": {
+		"repo": "https://github.com/Life-Experimentalist/EchoSight"
+	}
+}
